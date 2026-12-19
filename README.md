@@ -1,16 +1,16 @@
 <p align="center">
-  <img src="Resources/AppIcon.svg" alt="Dynamic Notch Clock Icon" width="128" height="128" />
+  <img src="Resources/AppIcon.png" alt="Dynamic Notch Clock Icon" width="128" height="128" />
 </p>
 
 <h1 align="center">Dynamic Notch Clock</h1>
 
 <p align="center">
-  A lightweight, native Swift &amp; SwiftUI macOS Dynamic Capsule Clock with Stopwatch, Ruler Timer, and Alarms — built for Intel Macs and Apple Silicon.
+  A lightweight, native Swift &amp; SwiftUI macOS Dynamic Capsule Clock with Stopwatch, Ruler Timer, and Alarms — built for Intel Macs, Hackintosh, and Apple Silicon.
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/macOS-13.0%2B-000000?logo=apple&logoColor=white" alt="macOS 13.0+" />
-  <img src="https://img.shields.io/badge/Swift-5.9%2B-F05138" alt="Swift 5.9+" />
+  <img src="https://img.shields.io/badge/Swift-5.9%2B-F05138?logo=swift&logoColor=white" alt="Swift 5.9+" />
   <img src="https://img.shields.io/badge/Arch-x86__64%20%7C%20arm64-blue" alt="Architecture" />
   <img src="https://img.shields.io/badge/Dependencies-Zero-brightgreen" alt="Zero Dependencies" />
   <img src="https://img.shields.io/badge/License-MIT-yellow" alt="MIT License" />
@@ -42,7 +42,7 @@
 ## Build & Install
 
 ```bash
-git clone https://github.com/thefaizalin-debug/DynamicNotchClock.git
+git clone https://github.com/<your-username>/DynamicNotchClock.git
 cd DynamicNotchClock
 chmod +x build_app.sh
 ./build_app.sh
