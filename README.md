@@ -5,7 +5,7 @@
 <h1 align="center">Dynamic Notch Clock</h1>
 
 <p align="center">
-  A lightweight, native Swift &amp; SwiftUI macOS Dynamic Capsule Clock with Stopwatch, Ruler Timer, and Alarms — built for Intel Macs, Hackintosh, and Apple Silicon.
+  A lightweight, native Swift &amp; SwiftUI macOS Dynamic Capsule Clock with Stopwatch, Ruler Timer, and Alarms — built for Intel Macs and Apple Silicon.
 </p>
 
 <p align="center">
