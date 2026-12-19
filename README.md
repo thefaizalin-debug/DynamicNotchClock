@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="Resources/AppIcon.png" alt="Dynamic Notch Clock Icon" width="128" height="128" />
+  <img src="Resources/AppIcon.svg" alt="Dynamic Notch Clock Icon" width="128" height="128" />
 </p>
 
 <h1 align="center">Dynamic Notch Clock</h1>
