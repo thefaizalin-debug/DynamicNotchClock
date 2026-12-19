@@ -3,7 +3,7 @@ set -euo pipefail
 
 APP_NAME="DynamicNotchClock"
 BUNDLE_ID="com.dynamicnotchclock.app"
-VERSION="1.0.0"
+VERSION="1.3.0"
 BUILD_NUMBER="1"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DIST_DIR="${SCRIPT_DIR}/dist"
@@ -116,13 +116,12 @@ cat > "${APP_BUNDLE}/Contents/Info.plist" <<EOF
 </plist>
 EOF
 
-# Ad-hoc sign so macOS Gatekeeper/Launch Services treats the bundle cleanly on Intel & Hackintosh
+# Ad-hoc sign the app bundle when codesign is available.
 if command -v codesign >/dev/null 2>&1; then
     echo "Applying ad-hoc code signature..."
     codesign --force --deep --sign - "${APP_BUNDLE}" || true
 fi
 
-# Refresh Finder icon metadata timestamp
 touch "${APP_BUNDLE}"
 
 echo ""
