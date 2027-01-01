@@ -10,7 +10,6 @@ struct DynamicNotchClockApp: App {
                 appDelegate.notchController?.show()
                 appDelegate.clockManager.openDashboard()
             }
-            .keyboardShortcut("o", modifiers: [.command])
 
             Divider()
 
@@ -35,6 +34,10 @@ struct DynamicNotchClockApp: App {
 
             Divider()
 
+            Button(appDelegate.clockManager.isCaffeineEnabled ? "Disable Keep Awake (Caffeine)" : "Enable Keep Awake (Caffeine)") {
+                appDelegate.clockManager.toggleCaffeine()
+            }
+
             Button("Toggle Notch Visibility") {
                 appDelegate.toggleNotchVisibility()
             }
@@ -44,7 +47,6 @@ struct DynamicNotchClockApp: App {
             Button("Quit Dynamic Notch Clock") {
                 NSApp.terminate(nil)
             }
-            .keyboardShortcut("q", modifiers: [.command])
         }
     }
 }

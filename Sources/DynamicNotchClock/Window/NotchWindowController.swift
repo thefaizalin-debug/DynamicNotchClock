@@ -8,33 +8,50 @@ enum NotchMetrics {
     /// Flush near the top edge of the display so the capsule sits cleanly inside the menu bar band
     static let topMargin: CGFloat = 2
 
-    /// Sleek idle pill when nothing is running
-    static let idleSize = CGSize(width: 82, height: 28)
+    /// Ultra-sleek compact idle pill when nothing is running
+    static let idleSize = CGSize(width: 68, height: 24)
 
-    /// Compact live activities (matches Reference Screenshot 1)
-    static let compactTimerSize = CGSize(width: 152, height: 32)
-    static let compactStopwatchSize = CGSize(width: 152, height: 32)
+    /// Compact live activities (macOS 27.3 Liquid Glass Live Activity circular ring pill + crisp digits)
+    static let compactTimerSize = CGSize(width: 150, height: 32)
+    static let compactStopwatchSize = CGSize(width: 138, height: 29)
 
-    /// Larger, balanced horizontal capsule hover previews
-    static let hoverPreviewIdleSize = CGSize(width: 288, height: 74)
-    static let hoverPreviewActiveSize = CGSize(width: 316, height: 74)
+    /// Luxurious, spacious horizontal hover previews (macOS 27.3 2-row Live Activity Timer card)
+    static let hoverPreviewIdleSize = CGSize(width: 332, height: 74)
+    static let hoverPreviewActiveSize = CGSize(width: 352, height: 68)
+    static let hoverPreviewTimerSize = CGSize(width: 388, height: 118)
 
-    /// Ringing alarm/timer capsule
-    static let alarmRingingSize = CGSize(width: 324, height: 64)
+    /// iPhone Face ID Dynamic Island style square-squircle alert for ringing Alarm / finished Timer
+    static let alarmRingingSize = CGSize(width: 246, height: 252)
 
-    /// Dashboard width
-    static let dashboardWidth: CGFloat = 424
+    /// Spacious flagship dashboard width
+    static let dashboardWidth: CGFloat = 436
 
-    /// Fixed transparent canvas padding so the panel NEVER resizes during SwiftUI spring animations
+    /// Fixed transparent canvas padding so the panel NEVER resizes during SwiftUI animations
     static let shadowPaddingHorizontal: CGFloat = 34
     static let shadowPaddingBottom: CGFloat = 34
-    static let maxCanvasHeight: CGFloat = 456
+    static let maxCanvasHeight: CGFloat = 532
 
     @MainActor
     static func contentSize(for state: NotchDisplayState, manager: ClockManager) -> CGSize {
         switch state {
         case .idle:
+            if !manager.dropTrayItems.isEmpty {
+                return CGSize(width: 90, height: 24)
+            }
             return idleSize
+        case .systemBanner:
+            switch manager.activeSystemBanner {
+            case .battery:
+                return CGSize(width: 228, height: 38)
+            case .bluetooth:
+                return CGSize(width: 238, height: 40)
+            case .caffeine:
+                return CGSize(width: 172, height: 34)
+            case nil:
+                return idleSize
+            }
+        case .dropTray:
+            return CGSize(width: 314, height: 98)
         case .compactTimer:
             let remaining = manager.primaryTimer?.remainingTime(at: manager.currentDate) ?? 0
             let extra: CGFloat = remaining >= 36000 ? 28 : (remaining >= 3600 ? 20 : 0)
@@ -45,29 +62,49 @@ enum NotchMetrics {
         case .alarmRinging:
             return alarmRingingSize
         case .hoverPreview:
+            let activeCount = manager.activeHoverActivityCount
+            if activeCount >= 2 {
+                let visibleCards = min(3, activeCount)
+                let hasLongDuration = manager.stopwatchElapsed >= 3600
+                    || manager.activeTimers.contains { $0.remainingTime(at: manager.currentDate) >= 3600 }
+                let width: CGFloat = hasLongDuration ? 408 : 378
+                let height: CGFloat = CGFloat(visibleCards) * 64.0 + CGFloat(visibleCards - 1) * 9.0
+                return CGSize(width: width, height: height)
+            }
             if manager.stopwatchRunning || (manager.hasActiveStopwatch && !manager.hasActiveTimer) {
                 let extra: CGFloat = manager.stopwatchElapsed >= 36000 ? 58 : (manager.stopwatchElapsed >= 3600 ? 40 : 0)
                 return CGSize(width: hoverPreviewActiveSize.width + extra, height: hoverPreviewActiveSize.height)
             } else if let timer = manager.primaryTimer {
                 let remaining = timer.remainingTime(at: manager.currentDate)
-                let extra: CGFloat = remaining >= 36000 ? 58 : (remaining >= 3600 ? 40 : 0)
-                return CGSize(width: hoverPreviewActiveSize.width + extra, height: hoverPreviewActiveSize.height)
+                let extra: CGFloat = remaining >= 36000 ? 46 : (remaining >= 3600 ? 28 : 0)
+                return CGSize(width: hoverPreviewTimerSize.width + extra, height: hoverPreviewTimerSize.height)
+            }
+            if !manager.dropTrayItems.isEmpty {
+                return CGSize(width: hoverPreviewIdleSize.width + 42, height: hoverPreviewIdleSize.height)
             }
             return hoverPreviewIdleSize
         case .dashboard:
             let extraBanner: CGFloat = (manager.ringingAlert != nil) ? 54 : 0
             switch manager.selectedTab {
             case .stopwatch:
-                let height: CGFloat = manager.stopwatchLaps.isEmpty ? 204 : 334
+                let height: CGFloat = manager.stopwatchLaps.isEmpty ? 276 : 412
                 return CGSize(width: dashboardWidth, height: height + extraBanner)
             case .timer:
-                let height: CGFloat = manager.timers.isEmpty ? 246 : min(388, 256 + CGFloat(manager.timers.count) * 66)
+                let height: CGFloat = manager.timers.isEmpty ? 334 : min(504, 344 + CGFloat(manager.timers.count) * 96)
                 return CGSize(width: dashboardWidth, height: height + extraBanner)
             case .alarm:
-                let base: CGFloat = manager.isNewAlarmEditorOpen ? 364 : (manager.alarms.isEmpty ? 156 : min(344, 120 + CGFloat(manager.alarms.count) * 62))
+                let base: CGFloat = manager.isNewAlarmEditorOpen ? 412 : (manager.alarms.isEmpty ? 250 : min(404, 154 + CGFloat(manager.alarms.count) * 68))
                 return CGSize(width: dashboardWidth, height: base + extraBanner)
             }
         }
+    }
+}
+
+// MARK: - First-Mouse Hosting View (Ensures buttons work on the very first click even in non-activating panels)
+
+final class FirstMouseHostingView<Content: View>: NSHostingView<Content> {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
+        true
     }
 }
 
@@ -84,6 +121,10 @@ final class NotchPanel: NSPanel {
         false
     }
 
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect {
+        frameRect
+    }
+
     init(contentRect: NSRect) {
         super.init(
             contentRect: contentRect,
@@ -92,7 +133,7 @@ final class NotchPanel: NSPanel {
             defer: false
         )
         isFloatingPanel = true
-        level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.statusWindow)) + 1)
+        level = .popUpMenu
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         backgroundColor = .clear
         isOpaque = false
@@ -116,9 +157,10 @@ final class NotchWindowController: NSObject {
     private var localMouseMoveMonitor: Any?
     private var globalClickMonitor: Any?
     private var localClickMonitor: Any?
-    private var localKeyMonitor: Any?
     private var screenObserver: NSObjectProtocol?
     private var lastMouseInside: Bool = false
+    private var idleDragPasteboardChangeCount: Int = NSPasteboard(name: .drag).changeCount
+    private var dashboardAutoCloseWorkItem: DispatchWorkItem?
 
     init(clockManager: ClockManager) {
         self.clockManager = clockManager
@@ -128,7 +170,7 @@ final class NotchWindowController: NSObject {
         super.init()
 
         let rootView = NotchRootView(manager: clockManager)
-        let hostingView = NSHostingView(rootView: rootView)
+        let hostingView = FirstMouseHostingView(rootView: rootView)
         hostingView.wantsLayer = true
         hostingView.layer?.backgroundColor = NSColor.clear.cgColor
         panel.contentView = hostingView
@@ -140,7 +182,7 @@ final class NotchWindowController: NSObject {
     }
 
     func shutdown() {
-        for monitor in [globalMouseMoveMonitor, localMouseMoveMonitor, globalClickMonitor, localClickMonitor, localKeyMonitor] {
+        for monitor in [globalMouseMoveMonitor, localMouseMoveMonitor, globalClickMonitor, localClickMonitor] {
             if let monitor {
                 NSEvent.removeMonitor(monitor)
             }
@@ -149,7 +191,9 @@ final class NotchWindowController: NSObject {
         localMouseMoveMonitor = nil
         globalClickMonitor = nil
         localClickMonitor = nil
-        localKeyMonitor = nil
+
+        dashboardAutoCloseWorkItem?.cancel()
+        dashboardAutoCloseWorkItem = nil
 
         if let screenObserver {
             NotificationCenter.default.removeObserver(screenObserver)
@@ -174,14 +218,21 @@ final class NotchWindowController: NSObject {
     // MARK: - State & Screen Observation
 
     private func observeStateChanges() {
-        Publishers.CombineLatest(
+        Publishers.CombineLatest4(
             clockManager.$isDashboardOpen,
-            clockManager.$ringingAlert
+            clockManager.$ringingAlert,
+            clockManager.$isFullscreenAppActive,
+            clockManager.$isDropTrayPinned
         )
         .receive(on: RunLoop.main)
         .sink { [weak self] _ in
             guard let self else { return }
             let state = self.clockManager.displayState
+            if state != .dashboard {
+                self.dashboardAutoCloseWorkItem?.cancel()
+                self.dashboardAutoCloseWorkItem = nil
+                self.lastMouseInside = false
+            }
             self.updateKeyWindowPolicy(for: state)
             self.updateMousePassthrough(for: NSEvent.mouseLocation)
         }
@@ -229,16 +280,6 @@ final class NotchWindowController: NSObject {
             return event
         }
 
-        localKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            guard let self else { return event }
-            if event.keyCode == 53, self.clockManager.isDashboardOpen {
-                Task { @MainActor in
-                    self.clockManager.closeDashboard()
-                }
-                return nil
-            }
-            return event
-        }
     }
 
     // MARK: - Exact Screen-Space Capsule Hit Rect & Passthrough
@@ -264,9 +305,97 @@ final class NotchWindowController: NSObject {
             }
         }
 
+        // Detect ONLY real Finder/Desktop file drags (drag pasteboard changeCount must increment during this drag;
+        // dragging an app window never changes the drag pasteboard, so window drags will NEVER trigger Drop Tray!)
+        let isDragging = (NSEvent.pressedMouseButtons & 1) != 0
+        let dragPB = NSPasteboard(name: .drag)
+        if !isDragging {
+            idleDragPasteboardChangeCount = dragPB.changeCount
+            if clockManager.isFileDragOverNotch {
+                clockManager.isFileDragOverNotch = false
+            }
+        } else if !clockManager.isDashboardOpen {
+            let isFreshFileDrag = (dragPB.changeCount != idleDragPasteboardChangeCount)
+                && (dragPB.types?.contains(.fileURL) == true)
+            if isFreshFileDrag {
+                let dropZone = NSRect(
+                    x: panel.frame.midX - 172,
+                    y: panel.frame.maxY - 118,
+                    width: 344,
+                    height: 118
+                )
+                let inDropZone = dropZone.contains(screenPoint)
+                if clockManager.isFileDragOverNotch != inDropZone {
+                    clockManager.isFileDragOverNotch = inDropZone
+                }
+                panel.ignoresMouseEvents = !inDropZone
+                return
+            }
+        }
+
+        // Stay completely click-through when auto-hidden in a fullscreen app
+        if clockManager.shouldHideInFullscreen {
+            if lastMouseInside {
+                lastMouseInside = false
+                clockManager.setHovering(false)
+            }
+            panel.ignoresMouseEvents = true
+            return
+        }
+
         if clockManager.isDashboardOpen {
             let inside = currentCapsuleScreenRect(expandedPadding: 4).contains(screenPoint)
             panel.ignoresMouseEvents = !(inside || clockManager.showSettingsPopover)
+
+            // Fast-path: cancel any pending close immediately when cursor is in safe zone
+            if currentCapsuleScreenRect(expandedPadding: 44).contains(screenPoint)
+                || clockManager.showSettingsPopover
+                || (panel.firstResponder is NSTextView)
+                || isDragging {
+                if dashboardAutoCloseWorkItem != nil {
+                    dashboardAutoCloseWorkItem?.cancel()
+                    dashboardAutoCloseWorkItem = nil
+                }
+                return
+            }
+
+            let isHoveringChildWindow = NSApp.windows.contains { win in
+                win !== panel && win.isVisible && win.frame.insetBy(dx: -16, dy: -16).contains(screenPoint)
+            }
+            if isHoveringChildWindow {
+                dashboardAutoCloseWorkItem?.cancel()
+                dashboardAutoCloseWorkItem = nil
+            } else if dashboardAutoCloseWorkItem == nil {
+                let work = DispatchWorkItem { [weak self] in
+                    guard let self else { return }
+                    self.dashboardAutoCloseWorkItem = nil
+                    guard self.clockManager.isDashboardOpen,
+                          !self.clockManager.showSettingsPopover,
+                          !(self.panel.firstResponder is NSTextView),
+                          NSEvent.pressedMouseButtons == 0 else { return }
+                    let currentPoint = NSEvent.mouseLocation
+                    let hoveringChild = NSApp.windows.contains { win in
+                        win !== self.panel && win.isVisible && win.frame.insetBy(dx: -16, dy: -16).contains(currentPoint)
+                    }
+                    if !self.currentCapsuleScreenRect(expandedPadding: 44).contains(currentPoint) && !hoveringChild {
+                        self.clockManager.closeDashboard()
+                    }
+                }
+                dashboardAutoCloseWorkItem = work
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.22, execute: work)
+            }
+            return
+        }
+
+        if clockManager.ringingAlert != nil {
+            let inside = currentCapsuleScreenRect(expandedPadding: 8).contains(screenPoint)
+            panel.ignoresMouseEvents = !inside
+            return
+        }
+
+        if clockManager.isDropTrayPinned {
+            let inside = currentCapsuleScreenRect(expandedPadding: 10).contains(screenPoint)
+            panel.ignoresMouseEvents = !inside
             return
         }
 
@@ -280,6 +409,15 @@ final class NotchWindowController: NSObject {
     }
 
     private func updateMousePassthrough(for screenPoint: NSPoint) {
+        if clockManager.shouldHideInFullscreen {
+            panel.ignoresMouseEvents = true
+            return
+        }
+        if clockManager.isFileDragOverNotch || clockManager.isDropTrayPinned {
+            let inside = currentCapsuleScreenRect(expandedPadding: 10).contains(screenPoint)
+            panel.ignoresMouseEvents = !inside
+            return
+        }
         if clockManager.isDashboardOpen {
             let inside = currentCapsuleScreenRect(expandedPadding: 4).contains(screenPoint)
             panel.ignoresMouseEvents = !(inside || clockManager.showSettingsPopover)
@@ -294,6 +432,9 @@ final class NotchWindowController: NSObject {
     }
 
     private func handleOutsideClickIfNeeded(at screenPoint: NSPoint) {
+        if clockManager.isDropTrayPinned && !currentCapsuleScreenRect(expandedPadding: 6).contains(screenPoint) {
+            clockManager.isDropTrayPinned = false
+        }
         guard clockManager.isDashboardOpen, !clockManager.showSettingsPopover else { return }
         if !currentCapsuleScreenRect(expandedPadding: 4).contains(screenPoint) {
             clockManager.closeDashboard()
@@ -306,10 +447,11 @@ final class NotchWindowController: NSObject {
         if state == .dashboard {
             panel.allowsKeyWindow = true
             panel.orderFrontRegardless()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.55) { [weak self] in
+            // Activate AFTER the 0.42s morph glide completes so WindowServer NEVER stalls mid-animation
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { [weak self] in
                 guard let self, self.clockManager.displayState == .dashboard else { return }
                 self.panel.makeKeyAndOrderFront(nil)
-                NSApp.activate(ignoringOtherApps: false)
+                NSApp.activate(ignoringOtherApps: true)
             }
         } else {
             panel.allowsKeyWindow = false

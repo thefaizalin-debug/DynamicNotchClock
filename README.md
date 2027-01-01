@@ -9,7 +9,6 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-1.3.0-blue" alt="Version 1.3.0" />
   <img src="https://img.shields.io/badge/macOS-13.0%2B-000000?logo=apple&logoColor=white" alt="macOS 13.0+" />
   <img src="https://img.shields.io/badge/Swift-5.9%2B-F05138?logo=swift&logoColor=white" alt="Swift 5.9+" />
   <img src="https://img.shields.io/badge/Arch-x86__64%20%7C%20arm64-blue" alt="Architecture" />
@@ -32,6 +31,10 @@
   - Multiple concurrent timers with independent Pause, Resume, and Cancel controls.
 - **Stopwatch with Laps**: Start, Pause, Resume, Reset, and lap tracking with fastest/slowest highlights.
 - **Alarms**: Multiple alarms with weekday repeat or specific date schedules, custom labels, macOS system sound previews, and an interactive ringing capsule banner with Snooze & Dismiss.
+- **Native macOS Battery & Bluetooth Pills**: Instant Apple-style liquid battery pill (with percentage inside) on charge/low-battery events, and Bluetooth connect/disconnect pills with live device battery rings.
+- **Quick Drop Tray (Notch File Shelf)**: Drag files or screenshots into the top-center notch to hold them temporarily, drag out to any app, or open the native macOS Share / AirDrop sheet.
+- **Caffeine (Keep Awake) & Fullscreen Auto-Hide**: One-click native IOKit Keep Awake toggle in the dashboard header, plus automatic notch hiding when watching fullscreen video while idle.
+- **Dashboard Keyboard Shortcuts**: `Esc` to collapse, `1`/`2`/`3` to switch tabs, `Space` to start/pause Stopwatch, `L` for Lap, and `R` to reset.
 - **Reboot & Quit Persistence**: Wall-clock timestamp persistence ensures running stopwatches, timers, and alarms survive app quits, restarts, and shutdowns.
 - **Zero Dependencies**: Built 100% with native Swift, SwiftUI, and AppKit.
 

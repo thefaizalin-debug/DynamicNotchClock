@@ -34,9 +34,38 @@ enum NotchDisplayState: Equatable {
     case idle
     case compactTimer
     case compactStopwatch
+    case systemBanner
+    case dropTray
     case hoverPreview
     case alarmRinging
     case dashboard
+}
+
+// MARK: - Native System Banner & Drop Tray Models
+
+enum SystemBannerEvent: Equatable {
+    case battery(percentage: Int, isCharging: Bool, isPluggedIn: Bool, isLow: Bool)
+    case bluetooth(deviceName: String, symbolName: String, isConnected: Bool, batteryPercent: Int?)
+    case caffeine(enabled: Bool)
+
+    var displayDuration: TimeInterval {
+        switch self {
+        case .caffeine: return 1.8
+        case .battery, .bluetooth: return 3.2
+        }
+    }
+}
+
+struct DropTrayItem: Identifiable, Equatable {
+    let id: UUID
+    let url: URL
+    let name: String
+
+    init(id: UUID = UUID(), url: URL) {
+        self.id = id
+        self.url = url
+        self.name = url.lastPathComponent
+    }
 }
 
 // MARK: - Stopwatch Models

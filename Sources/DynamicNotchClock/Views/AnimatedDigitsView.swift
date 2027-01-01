@@ -46,10 +46,40 @@ struct AnimatedRollingDigitsView: View {
     }
 
     var body: some View {
+        if direction == .down {
+            // Native default macOS Clock / macOS 27.3 Live Activity Timer numeric animation
+            if #available(macOS 14.0, *) {
+                Text(text)
+                    .font(font.monospacedDigit())
+                    .foregroundColor(color)
+                    .contentTransition(.numericText(countsDown: true))
+                    .animation(
+                        shouldReduceMotion ? nil : .snappy(duration: 0.30, extraBounce: 0.0),
+                        value: text
+                    )
+                    .fixedSize(horizontal: true, vertical: false)
+                    .accessibilityLabel(text)
+            } else {
+                Text(text)
+                    .font(font.monospacedDigit())
+                    .foregroundColor(color)
+                    .animation(
+                        shouldReduceMotion ? nil : .easeInOut(duration: 0.22),
+                        value: text
+                    )
+                    .fixedSize(horizontal: true, vertical: false)
+                    .accessibilityLabel(text)
+            }
+        } else {
+            wheelBody
+        }
+    }
+
+    private var wheelBody: some View {
         let chars = Array(text)
         let count = chars.count
 
-        HStack(spacing: 0) {
+        return HStack(spacing: 0) {
             ForEach(Array(chars.enumerated()), id: \.offset) { index, char in
                 let placeID = count - 1 - index
                 let isFractional: Bool = {

@@ -101,79 +101,136 @@ struct DashboardView: View {
             .clipped()
             .animation(NotchTheme.tabBounceSpring(reduceMotion: reduceMotion), value: manager.selectedTab)
         }
-        .padding(.horizontal, 18)
-        .padding(.top, 14)
-        .padding(.bottom, 16)
+        .padding(.horizontal, 16)
+        .padding(.top, 24)
+        .padding(.bottom, 15)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .preferredColorScheme(preferredScheme)
     }
 
-    // MARK: - Header Bar (Single-line tabs + Bouncy matchedGeometryEffect Pill)
+    // MARK: - Header Bar (Obsidian Liquid-Amber Segmented Dock + Glass Utility Cluster)
 
     private var headerBar: some View {
         HStack(spacing: 8) {
-            HStack(spacing: 2) {
+            HStack(spacing: 3) {
                 ForEach(DashboardTab.allCases) { tab in
                     let isSelected = manager.selectedTab == tab
                     Button {
+                        NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
                         selectTab(tab)
                     } label: {
                         HStack(spacing: 5) {
                             Image(systemName: tab.symbolName)
-                                .font(.system(size: 11, weight: .semibold))
+                                .font(.system(size: 11.5, weight: .semibold))
                             Text(tab.rawValue)
-                                .font(.system(size: 12, weight: .semibold))
+                                .font(.system(size: 12.5, weight: .semibold))
                                 .lineLimit(1)
                                 .fixedSize(horizontal: true, vertical: false)
                         }
+                        .allowsHitTesting(false)
                         .foregroundColor(isSelected ? (isLightDashboard ? .white : .black) : secondaryText)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 7)
+                        .padding(.horizontal, 11)
+                        .padding(.vertical, 6.5)
                         .background {
-                            if isSelected {
+                            ZStack {
                                 Capsule()
-                                    .fill(NotchTheme.accentOrange)
-                                    .matchedGeometryEffect(id: "activeTabPill", in: tabNamespace)
-                                    .shadow(color: NotchTheme.accentOrange.opacity(0.32), radius: 6, x: 0, y: 2)
+                                    .fill(Color.white.opacity(0.001))
+                                if isSelected {
+                                    Capsule()
+                                        .fill(
+                                            LinearGradient(
+                                                colors: [Color(red: 1.0, green: 0.72, blue: 0.16), NotchTheme.accentOrange],
+                                                startPoint: .top,
+                                                endPoint: .bottom
+                                            )
+                                        )
+                                        .matchedGeometryEffect(id: "activeTabPill", in: tabNamespace)
+                                }
                             }
+                            .allowsHitTesting(false)
                         }
                         .contentShape(Capsule())
                     }
-                    .buttonStyle(BouncyPressButtonStyle(scale: 0.93))
+                    .buttonStyle(.plain)
+                    .simultaneousGesture(
+                        DragGesture(minimumDistance: 0)
+                            .onChanged { _ in
+                                if manager.selectedTab != tab {
+                                    NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+                                    selectTab(tab)
+                                }
+                            }
+                    )
                 }
             }
-            .padding(3)
-            .background(Capsule().fill(cardBackground))
+            .padding(3.5)
+            .background(
+                Capsule()
+                    .fill(cardBackground)
+                    .overlay(Capsule().stroke(subtleBorder, lineWidth: 0.85))
+            )
 
             Spacer(minLength: 4)
 
-            Button {
-                manager.system.refreshSystemStates()
-                manager.showSettingsPopover.toggle()
-            } label: {
-                Image(systemName: "gearshape.fill")
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundColor(secondaryText)
-                    .frame(width: 28, height: 28)
-                    .background(Circle().fill(cardBackground))
-            }
-            .buttonStyle(BouncyPressButtonStyle(scale: 0.90))
-            .popover(isPresented: $manager.showSettingsPopover, arrowEdge: .bottom) {
-                SettingsPopoverView(manager: manager, system: manager.system)
-            }
-            .help("Settings")
+            HStack(spacing: 7) {
+                Image(systemName: manager.isCaffeineEnabled ? "cup.and.saucer.fill" : "cup.and.saucer")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundColor(manager.isCaffeineEnabled ? NotchTheme.accentOrange : secondaryText)
+                    .frame(width: 30, height: 30)
+                    .background(
+                        Circle()
+                            .fill(manager.isCaffeineEnabled ? NotchTheme.accentOrangeSoft : cardBackground)
+                            .overlay(
+                                Circle()
+                                    .stroke(manager.isCaffeineEnabled ? NotchTheme.accentOrange.opacity(0.50) : subtleBorder, lineWidth: 0.85)
+                            )
+                    )
+                    .contentShape(Circle())
+                    .overlay(
+                        InstantClickOverlay {
+                            manager.toggleCaffeine()
+                        }
+                    )
+                    .help(manager.isCaffeineEnabled ? "Keep Awake: On (Click to disable)" : "Keep Mac Awake (Caffeine)")
 
-            Button {
-                manager.closeDashboard()
-            } label: {
+                Button {
+                    manager.system.refreshSystemStates()
+                    manager.showSettingsPopover.toggle()
+                } label: {
+                    Image(systemName: "gearshape.fill")
+                        .font(.system(size: 12.5, weight: .medium))
+                        .foregroundColor(secondaryText)
+                        .frame(width: 30, height: 30)
+                        .background(
+                            Circle()
+                                .fill(cardBackground)
+                                .overlay(Circle().stroke(subtleBorder, lineWidth: 0.85))
+                        )
+                        .contentShape(Circle())
+                }
+                .buttonStyle(BouncyPressButtonStyle(scale: 0.90))
+                .popover(isPresented: $manager.showSettingsPopover, arrowEdge: .bottom) {
+                    SettingsPopoverView(manager: manager, system: manager.system)
+                }
+                .help("Settings")
+
                 Image(systemName: "chevron.up")
-                    .font(.system(size: 11, weight: .bold))
+                    .font(.system(size: 11.5, weight: .bold))
                     .foregroundColor(secondaryText)
-                    .frame(width: 28, height: 28)
-                    .background(Circle().fill(cardBackground))
+                    .frame(width: 30, height: 30)
+                    .background(
+                        Circle()
+                            .fill(cardBackground)
+                            .overlay(Circle().stroke(subtleBorder, lineWidth: 0.85))
+                    )
+                    .contentShape(Circle())
+                    .overlay(
+                        InstantClickOverlay {
+                            manager.closeDashboard()
+                        }
+                    )
+                    .help("Collapse to Capsule")
             }
-            .buttonStyle(BouncyPressButtonStyle(scale: 0.90))
-            .help("Collapse to Capsule")
         }
     }
 
@@ -231,24 +288,59 @@ struct DashboardView: View {
         )
     }
 
-    // MARK: - 1. Stopwatch Tab
+    // MARK: - 1. Stopwatch Tab (Flagship Chronograph Stage)
 
     private var stopwatchTab: some View {
         VStack(spacing: 14) {
-            AnimatedRollingDigitsView(
-                text: ClockFormatters.formatStopwatch(manager.stopwatchElapsed, includeCentiseconds: true),
-                font: .system(size: 44, weight: .semibold, design: .rounded),
-                fontSize: 44,
-                color: manager.stopwatchRunning ? NotchTheme.accentOrange : primaryText,
-                direction: .up,
-                animateFractionalDigits: false,
-                reduceMotionOverride: reduceMotion
+            VStack(spacing: 6) {
+                HStack {
+                    HStack(spacing: 5) {
+                        Circle()
+                            .fill(manager.stopwatchRunning ? NotchTheme.accentOrange : (manager.hasActiveStopwatch ? Color.white.opacity(0.45) : secondaryText.opacity(0.35)))
+                            .frame(width: 6, height: 6)
+                        Text(manager.stopwatchRunning ? "RUNNING" : (manager.hasActiveStopwatch ? "PAUSED" : "CHRONOGRAPH"))
+                            .font(.system(size: 9.5, weight: .bold, design: .rounded))
+                            .tracking(0.8)
+                            .foregroundColor(manager.stopwatchRunning ? NotchTheme.accentOrange : secondaryText)
+                    }
+                    Spacer()
+                    if !manager.stopwatchLaps.isEmpty {
+                        Text("\(manager.stopwatchLaps.count) LAPS")
+                            .font(.system(size: 9.5, weight: .bold, design: .rounded))
+                            .tracking(0.6)
+                            .foregroundColor(secondaryText)
+                    }
+                }
+                .padding(.horizontal, 14)
+
+                AnimatedRollingDigitsView(
+                    text: ClockFormatters.formatStopwatch(manager.stopwatchElapsed, includeCentiseconds: true),
+                    font: .system(size: 54, weight: .semibold, design: .rounded),
+                    fontSize: 54,
+                    color: manager.stopwatchRunning ? NotchTheme.accentOrange : primaryText,
+                    direction: .up,
+                    animateFractionalDigits: false,
+                    reduceMotionOverride: reduceMotion
+                )
+                .padding(.vertical, 8)
+            }
+            .padding(.vertical, 14)
+            .frame(maxWidth: .infinity)
+            .background(
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .fill(cardBackground)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 18, style: .continuous)
+                            .stroke(
+                                manager.stopwatchRunning ? NotchTheme.accentOrange.opacity(0.32) : subtleBorder,
+                                lineWidth: 0.9
+                            )
+                    )
             )
-            .padding(.top, 6)
-            .padding(.bottom, 2)
 
             HStack(spacing: 12) {
                 Button {
+                    NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
                     if manager.stopwatchRunning {
                         withAnimation(NotchTheme.quickSpring(reduceMotion: reduceMotion)) {
                             manager.recordLap()
@@ -259,31 +351,51 @@ struct DashboardView: View {
                         }
                     }
                 } label: {
-                    Text(manager.stopwatchRunning ? "Lap" : "Reset")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundColor(manager.hasActiveStopwatch ? primaryText : secondaryText.opacity(0.45))
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 10)
-                        .background(Capsule().fill(cardBackground))
+                    HStack(spacing: 6) {
+                        Image(systemName: manager.stopwatchRunning ? "flag.fill" : "arrow.counterclockwise")
+                            .font(.system(size: 11.5, weight: .bold))
+                        Text(manager.stopwatchRunning ? "Lap" : "Reset")
+                            .font(.system(size: 13.5, weight: .semibold))
+                    }
+                    .foregroundColor(manager.hasActiveStopwatch ? primaryText : secondaryText.opacity(0.42))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 11)
+                    .background(
+                        Capsule()
+                            .fill(cardBackground)
+                            .overlay(Capsule().stroke(subtleBorder, lineWidth: 0.85))
+                    )
+                    .contentShape(Capsule())
                 }
                 .buttonStyle(BouncyPressButtonStyle())
                 .disabled(!manager.hasActiveStopwatch)
 
                 Button {
+                    NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
                     manager.toggleStopwatch()
                 } label: {
-                    Text(manager.stopwatchRunning ? "Pause" : (manager.hasActiveStopwatch ? "Resume" : "Start"))
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundColor(manager.stopwatchRunning ? NotchTheme.accentOrange : .black)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 10)
-                        .background(
-                            Capsule().fill(
+                    HStack(spacing: 6) {
+                        Image(systemName: manager.stopwatchRunning ? "pause.fill" : "play.fill")
+                            .font(.system(size: 11.5, weight: .bold))
+                        Text(manager.stopwatchRunning ? "Pause" : (manager.hasActiveStopwatch ? "Resume" : "Start"))
+                            .font(.system(size: 13.5, weight: .bold))
+                    }
+                    .foregroundColor(manager.stopwatchRunning ? NotchTheme.accentOrange : .black)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 11)
+                    .background(
+                        Capsule()
+                            .fill(
                                 manager.stopwatchRunning
-                                    ? NotchTheme.accentOrangeSoft
-                                    : NotchTheme.accentOrange
+                                    ? LinearGradient(colors: [NotchTheme.accentOrangeSoft, NotchTheme.accentOrangeSoft.opacity(0.75)], startPoint: .top, endPoint: .bottom)
+                                    : LinearGradient(colors: [Color(red: 1.0, green: 0.72, blue: 0.16), NotchTheme.accentOrange], startPoint: .top, endPoint: .bottom)
                             )
-                        )
+                            .overlay(
+                                Capsule()
+                                    .stroke(manager.stopwatchRunning ? NotchTheme.accentOrange.opacity(0.45) : Color.white.opacity(0.22), lineWidth: 0.9)
+                            )
+                    )
+                    .contentShape(Capsule())
                 }
                 .buttonStyle(BouncyPressButtonStyle())
             }
@@ -352,40 +464,40 @@ struct DashboardView: View {
     @ViewBuilder
     private var timerTopReadout: some View {
         if rulerUnit == .seconds {
-            HStack(alignment: .firstTextBaseline, spacing: 5) {
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
                 AnimatedRollingDigitsView(
                     text: "\(rulerValue)",
-                    font: .system(size: 32, weight: .bold, design: .rounded),
-                    fontSize: 32,
+                    font: .system(size: 28, weight: .bold, design: .rounded),
+                    fontSize: 28,
                     color: primaryText,
                     direction: .up,
                     reduceMotionOverride: reduceMotion
                 )
                 Text("sec")
-                    .font(.system(size: 13.5, weight: .semibold, design: .rounded))
+                    .font(.system(size: 13, weight: .semibold, design: .rounded))
                     .foregroundColor(RulerTimerPickerView.rulerYellow)
             }
         } else if rulerValue < 60 {
-            HStack(alignment: .firstTextBaseline, spacing: 5) {
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
                 AnimatedRollingDigitsView(
                     text: "\(rulerValue)",
-                    font: .system(size: 32, weight: .bold, design: .rounded),
-                    fontSize: 32,
+                    font: .system(size: 28, weight: .bold, design: .rounded),
+                    fontSize: 28,
                     color: primaryText,
                     direction: .up,
                     reduceMotionOverride: reduceMotion
                 )
                 Text("min")
-                    .font(.system(size: 13.5, weight: .semibold, design: .rounded))
+                    .font(.system(size: 13, weight: .semibold, design: .rounded))
                     .foregroundColor(RulerTimerPickerView.rulerYellow)
             }
         } else {
             let hrs = rulerValue / 60
             let mins = rulerValue % 60
             let hrUnit = hrs == 1 ? "hr" : "hrs"
-            let digitSize: CGFloat = mins == 0 ? 32 : 28
+            let digitSize: CGFloat = mins == 0 ? 28 : 24
 
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: 3) {
                 AnimatedRollingDigitsView(
                     text: "\(hrs)",
                     font: .system(size: digitSize, weight: .bold, design: .rounded),
@@ -395,7 +507,7 @@ struct DashboardView: View {
                     reduceMotionOverride: reduceMotion
                 )
                 Text(hrUnit)
-                    .font(.system(size: 13, weight: .semibold, design: .rounded))
+                    .font(.system(size: 12.5, weight: .semibold, design: .rounded))
                     .foregroundColor(RulerTimerPickerView.rulerYellow)
 
                 if mins > 0 {
@@ -410,7 +522,7 @@ struct DashboardView: View {
                     .padding(.leading, 3)
 
                     Text("min")
-                        .font(.system(size: 13, weight: .semibold, design: .rounded))
+                        .font(.system(size: 12.5, weight: .semibold, design: .rounded))
                         .foregroundColor(RulerTimerPickerView.rulerYellow)
                 }
             }
@@ -418,61 +530,143 @@ struct DashboardView: View {
     }
 
     private var timerTab: some View {
-        VStack(spacing: 8) {
-            // Compact Top Bar: Live Time Left | Min/Hr-Sec Toggle + Yellow Start Right
-            HStack(spacing: 8) {
-                timerTopReadout
+        let previewEndDate = manager.currentDate.addingTimeInterval(selectedRulerDuration)
+        let previewEndLabel = "Ends at \(ClockFormatters.shortTime.string(from: previewEndDate))"
+
+        return VStack(spacing: 11) {
+            // macOS 27.3 Liquid Glass Live Activity Timer Header Card
+            HStack(spacing: 10) {
+                HStack(spacing: 9) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 9, style: .continuous)
+                            .fill(
+                                LinearGradient(
+                                    colors: [NotchTheme.accentAmberBright, NotchTheme.accentOrange],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                )
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                    .stroke(Color.white.opacity(0.38), lineWidth: 0.8)
+                            )
+                        Image(systemName: "timer")
+                            .font(.system(size: 14, weight: .bold))
+                            .foregroundColor(.black.opacity(0.88))
+                    }
+                    .frame(width: 32, height: 32)
+
+                    VStack(alignment: .leading, spacing: 1) {
+                        timerTopReadout
+                        HStack(spacing: 4) {
+                            Image(systemName: "bell.fill")
+                                .font(.system(size: 8.5, weight: .bold))
+                                .foregroundColor(NotchTheme.accentAmberBright)
+                            Text(previewEndLabel)
+                                .font(.system(size: 10.5, weight: .medium, design: .rounded))
+                                .foregroundColor(secondaryText)
+                        }
+                    }
+                }
 
                 Spacer(minLength: 4)
 
-                HStack(spacing: 2) {
-                    ForEach(RulerTimeUnit.allCases) { unit in
-                        let selected = rulerUnit == unit
+                VStack(alignment: .trailing, spacing: 6) {
+                    HStack(spacing: 6) {
+                        // Frosted Liquid Glass Unit Switcher
+                        HStack(spacing: 2) {
+                            ForEach(RulerTimeUnit.allCases) { unit in
+                                let selected = rulerUnit == unit
+                                Button {
+                                    withAnimation(NotchTheme.tabBounceSpring(reduceMotion: reduceMotion)) {
+                                        rulerUnit = unit
+                                        let stops = RulerScale.stops(for: unit)
+                                        let idx = RulerScale.nearestIndex(for: rulerValue, unit: unit)
+                                        rulerValue = stops[idx]
+                                    }
+                                } label: {
+                                    Text(unit.rawValue)
+                                        .font(.system(size: 10, weight: .bold))
+                                        .foregroundColor(selected ? .black : secondaryText)
+                                        .padding(.horizontal, 7.5)
+                                        .padding(.vertical, 4.5)
+                                        .background {
+                                            if selected {
+                                                Capsule()
+                                                    .fill(NotchTheme.accentAmberBright)
+                                                    .matchedGeometryEffect(id: "rulerUnitPill", in: unitNamespace)
+                                            }
+                                        }
+                                }
+                                .buttonStyle(BouncyPressButtonStyle(scale: 0.92))
+                            }
+                        }
+                        .padding(2.5)
+                        .background(
+                            Capsule()
+                                .fill(isLightDashboard ? Color.black.opacity(0.07) : Color.white.opacity(0.11))
+                                .overlay(Capsule().stroke(Color.white.opacity(isLightDashboard ? 0.0 : 0.16), lineWidth: 0.7))
+                        )
+
                         Button {
-                            withAnimation(NotchTheme.tabBounceSpring(reduceMotion: reduceMotion)) {
-                                rulerUnit = unit
-                                let stops = RulerScale.stops(for: unit)
-                                let idx = RulerScale.nearestIndex(for: rulerValue, unit: unit)
-                                rulerValue = stops[idx]
+                            NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+                            let duration = selectedRulerDuration
+                            let title = RulerScale.friendlyTitle(value: rulerValue, unit: rulerUnit)
+                            withAnimation(NotchTheme.quickSpring(reduceMotion: reduceMotion)) {
+                                manager.startNewTimer(duration: duration, label: title)
                             }
                         } label: {
-                            Text(unit.rawValue)
-                                .font(.system(size: 10.5, weight: .semibold))
-                                .foregroundColor(selected ? .black : secondaryText)
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 5)
-                                .background {
-                                    if selected {
-                                        Capsule()
-                                            .fill(RulerTimerPickerView.rulerYellow)
-                                            .matchedGeometryEffect(id: "rulerUnitPill", in: unitNamespace)
-                                    }
-                                }
+                            HStack(spacing: 5) {
+                                Image(systemName: "play.fill")
+                                    .font(.system(size: 10, weight: .bold))
+                                Text("Start")
+                                    .font(.system(size: 13, weight: .bold))
+                            }
+                            .foregroundColor(.black)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 8)
+                            .background(
+                                Capsule()
+                                    .fill(
+                                        LinearGradient(
+                                            colors: [Color(red: 1.0, green: 0.80, blue: 0.24), NotchTheme.accentOrange],
+                                            startPoint: .top,
+                                            endPoint: .bottom
+                                        )
+                                    )
+                                    .overlay(Capsule().stroke(Color.white.opacity(0.45), lineWidth: 0.85))
+                            )
+                            .contentShape(Capsule())
                         }
-                        .buttonStyle(BouncyPressButtonStyle(scale: 0.92))
+                        .buttonStyle(BouncyPressButtonStyle())
                     }
                 }
-                .padding(2)
-                .background(Capsule().fill(cardBackground))
-
-                Button {
-                    let duration = selectedRulerDuration
-                    let title = RulerScale.friendlyTitle(value: rulerValue, unit: rulerUnit)
-                    withAnimation(NotchTheme.quickSpring(reduceMotion: reduceMotion)) {
-                        manager.startNewTimer(duration: duration, label: title)
-                    }
-                } label: {
-                    Text("Start")
-                        .font(.system(size: 12.5, weight: .bold))
-                        .foregroundColor(.black)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 7)
-                        .background(Capsule().fill(RulerTimerPickerView.rulerYellow))
-                }
-                .buttonStyle(BouncyPressButtonStyle())
             }
+            .padding(.horizontal, 13)
+            .padding(.vertical, 10)
+            .background(
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .fill(
+                        LinearGradient(
+                            colors: isLightDashboard
+                                ? [Color.black.opacity(0.05), Color.black.opacity(0.025)]
+                                : [Color.white.opacity(0.13), Color.white.opacity(0.05)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 18, style: .continuous)
+                            .stroke(
+                                isLightDashboard
+                                    ? LinearGradient(colors: [Color.black.opacity(0.10), Color.black.opacity(0.05)], startPoint: .top, endPoint: .bottom)
+                                    : LinearGradient(colors: [Color.white.opacity(0.32), NotchTheme.accentOrange.opacity(0.22)], startPoint: .top, endPoint: .bottom),
+                                lineWidth: 1.0
+                            )
+                    )
+            )
 
-            // Hero Tall Bold Yellow Ruler Picker (82pt tall, fits exact same dashboard height!)
+            // Hero Tall Bold Yellow Ruler Picker in Frosted Glass Frame
             RulerTimerPickerView(
                 value: $rulerValue,
                 unit: rulerUnit,
@@ -480,9 +674,10 @@ struct DashboardView: View {
                 reduceMotion: reduceMotion
             )
 
-            // Sleek Quick Preset Row
+            // macOS 27.3 Liquid Glass Quick Preset Pills
             HStack(spacing: 6) {
-                let quickMarks = rulerUnit == .minutes ? [5, 15, 30, 60, 90] : [10, 20, 30, 45, 60]
+                let quickMarks = rulerUnit == .minutes ? [1, 5, 10, 15, 30] : [10, 20, 30, 45, 60]
+                let suffix = rulerUnit == .minutes ? "m" : "s"
                 ForEach(quickMarks, id: \.self) { mark in
                     let isSelected = rulerValue == mark
                     Button {
@@ -490,19 +685,25 @@ struct DashboardView: View {
                             rulerValue = mark
                         }
                     } label: {
-                        Text("\(mark)")
-                            .font(.system(size: 12, weight: .semibold, design: .rounded))
-                            .foregroundColor(isSelected ? RulerTimerPickerView.rulerYellow : secondaryText)
+                        Text("\(mark)\(suffix)")
+                            .font(.system(size: 12, weight: .bold, design: .rounded))
+                            .foregroundColor(isSelected ? NotchTheme.accentAmberBright : primaryText.opacity(0.82))
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 6)
+                            .padding(.vertical, 6.5)
                             .background(
                                 Capsule()
-                                    .fill(isSelected ? RulerTimerPickerView.rulerYellow.opacity(0.18) : cardBackground)
+                                    .fill(
+                                        isSelected
+                                            ? NotchTheme.accentOrange.opacity(0.24)
+                                            : (isLightDashboard ? Color.black.opacity(0.06) : Color.white.opacity(0.10))
+                                    )
                                     .overlay(
                                         Capsule()
                                             .stroke(
-                                                isSelected ? RulerTimerPickerView.rulerYellow.opacity(0.45) : subtleBorder,
-                                                lineWidth: 0.8
+                                                isSelected
+                                                    ? NotchTheme.accentAmberBright.opacity(0.65)
+                                                    : (isLightDashboard ? Color.black.opacity(0.08) : Color.white.opacity(0.18)),
+                                                lineWidth: 0.9
                                             )
                                     )
                             )
@@ -511,10 +712,10 @@ struct DashboardView: View {
                 }
             }
 
-            // Active Timers (Shown ONLY when at least one timer is running)
+            // Active Timers (macOS 27.3 Live Activity Cards)
             if !manager.timers.isEmpty {
                 ScrollView(.vertical, showsIndicators: false) {
-                    LazyVStack(spacing: 7) {
+                    LazyVStack(spacing: 8) {
                         ForEach(manager.timers) { timer in
                             timerRow(timer)
                         }
@@ -528,39 +729,106 @@ struct DashboardView: View {
     private func timerRow(_ timer: TimerItem) -> some View {
         let remaining = timer.remainingTime(at: manager.currentDate)
         let progress = timer.progress(at: manager.currentDate)
+        let fractionRemaining = max(0.0, min(1.0, 1.0 - progress))
         let isFocused = manager.primaryTimer?.id == timer.id
 
-        return VStack(spacing: 6) {
+        return VStack(spacing: 8) {
             HStack(spacing: 10) {
-                VStack(alignment: .leading, spacing: 1) {
+                // Left macOS 27.3 Live Activity circular progress ring Pause/Play button
+                Button {
+                    NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+                    manager.toggleTimer(id: timer.id)
+                } label: {
+                    ZStack {
+                        Circle()
+                            .fill(NotchTheme.accentOrange.opacity(timer.isRunning ? 0.20 : 0.10))
+                        Circle()
+                            .stroke(NotchTheme.accentOrange.opacity(0.24), lineWidth: 2.4)
+                            .padding(1.5)
+                        Circle()
+                            .trim(from: 0, to: max(0.02, fractionRemaining))
+                            .stroke(
+                                LinearGradient(
+                                    colors: [NotchTheme.accentAmberBright, NotchTheme.accentOrange],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                ),
+                                style: StrokeStyle(lineWidth: 2.4, lineCap: .round)
+                            )
+                            .rotationEffect(.degrees(-90))
+                            .animation(reduceMotion ? nil : .linear(duration: 0.25), value: fractionRemaining)
+                            .opacity(timer.isRunning ? 1.0 : 0.45)
+                            .padding(1.5)
+                        Image(systemName: timer.isRunning ? "pause.fill" : "play.fill")
+                            .font(.system(size: 12.5, weight: .bold))
+                            .foregroundColor(timer.isRunning ? NotchTheme.accentAmberBright : NotchTheme.accentOrange.opacity(0.80))
+                    }
+                    .frame(width: 36, height: 36)
+                }
+                .buttonStyle(BouncyPressButtonStyle(scale: 0.90))
+                .help(timer.isRunning ? "Pause Timer" : "Resume Timer")
+
+                // Center Label + Live Activity Badge + Crisp Tabular Countdown
+                VStack(alignment: .leading, spacing: 1.5) {
                     HStack(spacing: 5) {
                         Text(timer.label)
                             .font(.system(size: 12, weight: .semibold))
                             .foregroundColor(primaryText)
                             .lineLimit(1)
-                        if isFocused && manager.timers.count > 1 {
-                            Text("In Capsule")
-                                .font(.system(size: 9, weight: .bold))
-                                .foregroundColor(NotchTheme.accentOrange)
-                                .padding(.horizontal, 5)
-                                .padding(.vertical, 1.5)
-                                .background(Capsule().fill(NotchTheme.accentOrangeSoft))
+
+                        if isFocused {
+                            HStack(spacing: 3) {
+                                Circle()
+                                    .fill(timer.isRunning ? NotchTheme.accentAmberBright : secondaryText)
+                                    .frame(width: 5, height: 5)
+                                Text(timer.isRunning ? "Live" : "Paused")
+                                    .font(.system(size: 9, weight: .bold, design: .rounded))
+                                    .foregroundColor(timer.isRunning ? NotchTheme.accentAmberBright : secondaryText)
+                            }
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 1.5)
+                            .background(
+                                Capsule()
+                                    .fill(timer.isRunning ? NotchTheme.accentOrange.opacity(0.18) : cardBackground)
+                            )
                         }
                     }
 
                     AnimatedRollingDigitsView(
                         text: ClockFormatters.formatTimer(remaining),
-                        font: .system(size: 20, weight: .semibold, design: .rounded),
-                        fontSize: 20,
-                        color: timer.isRunning ? NotchTheme.accentOrange : secondaryText,
+                        font: .system(size: 21, weight: .semibold, design: .rounded),
+                        fontSize: 21,
+                        color: timer.isRunning ? NotchTheme.accentAmberBright : secondaryText,
                         direction: .down,
                         reduceMotionOverride: reduceMotion
                     )
                 }
 
-                Spacer()
+                Spacer(minLength: 4)
 
+                // Right macOS 27.3 Live Activity Controls: +1m Glass Pill, Pin (if multi), Cancel
                 HStack(spacing: 6) {
+                    Button {
+                        NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+                        manager.addOneMinuteToTimer(id: timer.id)
+                    } label: {
+                        Text("+1m")
+                            .font(.system(size: 11, weight: .bold, design: .rounded))
+                            .foregroundColor(primaryText.opacity(0.92))
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 6)
+                            .background(
+                                Capsule()
+                                    .fill(isLightDashboard ? Color.black.opacity(0.08) : Color.white.opacity(0.13))
+                                    .overlay(
+                                        Capsule()
+                                            .stroke(isLightDashboard ? Color.black.opacity(0.10) : Color.white.opacity(0.20), lineWidth: 0.8)
+                                    )
+                            )
+                    }
+                    .buttonStyle(BouncyPressButtonStyle(scale: 0.90))
+                    .help("Add 1 Minute")
+
                     if !isFocused {
                         Button {
                             manager.focusTimer(id: timer.id)
@@ -568,23 +836,12 @@ struct DashboardView: View {
                             Image(systemName: "pin.fill")
                                 .font(.system(size: 10.5))
                                 .foregroundColor(secondaryText)
-                                .frame(width: 26, height: 26)
+                                .frame(width: 28, height: 28)
                                 .background(Circle().fill(cardBackground))
                         }
                         .buttonStyle(BouncyPressButtonStyle(scale: 0.90))
-                        .help("Show in Capsule")
+                        .help("Show in Live Activity Pill")
                     }
-
-                    Button {
-                        manager.toggleTimer(id: timer.id)
-                    } label: {
-                        Image(systemName: timer.isRunning ? "pause.fill" : "play.fill")
-                            .font(.system(size: 11, weight: .bold))
-                            .foregroundColor(NotchTheme.accentOrange)
-                            .frame(width: 28, height: 28)
-                            .background(Circle().fill(NotchTheme.accentOrangeSoft))
-                    }
-                    .buttonStyle(BouncyPressButtonStyle(scale: 0.90))
 
                     Button {
                         withAnimation(NotchTheme.quickSpring(reduceMotion: reduceMotion)) {
@@ -592,33 +849,62 @@ struct DashboardView: View {
                         }
                     } label: {
                         Image(systemName: "xmark")
-                            .font(.system(size: 10, weight: .bold))
-                            .foregroundColor(NotchTheme.accentRed)
+                            .font(.system(size: 10.5, weight: .bold))
+                            .foregroundColor(isLightDashboard ? NotchTheme.accentRed : .white.opacity(0.88))
                             .frame(width: 28, height: 28)
-                            .background(Circle().fill(NotchTheme.accentRed.opacity(0.16)))
+                            .background(
+                                Circle()
+                                    .fill(isLightDashboard ? NotchTheme.accentRed.opacity(0.14) : Color.white.opacity(0.13))
+                                    .overlay(
+                                        Circle()
+                                            .stroke(isLightDashboard ? NotchTheme.accentRed.opacity(0.22) : Color.white.opacity(0.16), lineWidth: 0.8)
+                                    )
+                            )
                     }
                     .buttonStyle(BouncyPressButtonStyle(scale: 0.90))
+                    .help("Cancel Timer")
                 }
             }
 
+            // Slim macOS 27.3 Liquid Glass countdown bar
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
-                    Capsule().fill(subtleBorder)
+                    Capsule().fill(isLightDashboard ? Color.black.opacity(0.08) : Color.white.opacity(0.11))
                     Capsule()
-                        .fill(NotchTheme.accentOrange)
-                        .frame(width: max(3, geo.size.width * (1.0 - progress)))
+                        .fill(
+                            LinearGradient(
+                                colors: [NotchTheme.accentOrange, NotchTheme.accentAmberBright],
+                                startPoint: .leading,
+                                endPoint: .trailing
+                            )
+                        )
+                        .frame(width: max(4, geo.size.width * fractionRemaining))
+                        .opacity(timer.isRunning ? 0.95 : 0.45)
                 }
             }
             .frame(height: 3.5)
         }
         .padding(.horizontal, 12)
-        .padding(.vertical, 8)
+        .padding(.vertical, 10)
         .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(cardBackground)
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        colors: isLightDashboard
+                            ? [Color.black.opacity(0.05), Color.black.opacity(0.03)]
+                            : [Color.white.opacity(timer.isRunning ? 0.11 : 0.065), Color.white.opacity(0.04)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
                 .overlay(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .stroke(isFocused ? NotchTheme.accentOrange.opacity(0.35) : subtleBorder, lineWidth: 1)
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .stroke(
+                            isFocused && timer.isRunning
+                                ? NotchTheme.liveActivityGlassRim(isRunning: true)
+                                : LinearGradient(colors: [subtleBorder, subtleBorder.opacity(0.5)], startPoint: .top, endPoint: .bottom),
+                            lineWidth: isFocused && timer.isRunning ? 1.05 : 0.85
+                        )
                 )
         )
     }
@@ -668,12 +954,41 @@ struct DashboardView: View {
 
             if !manager.alarms.isEmpty {
                 ScrollView(.vertical, showsIndicators: false) {
-                    LazyVStack(spacing: 7) {
+                    LazyVStack(spacing: 8) {
                         ForEach(manager.alarms) { alarm in
                             alarmRow(alarm)
                         }
                     }
                 }
+            } else if !manager.isNewAlarmEditorOpen {
+                VStack(spacing: 8) {
+                    Image(systemName: "alarm.waves.left.and.right.fill")
+                        .font(.system(size: 22, weight: .medium))
+                        .foregroundColor(NotchTheme.accentOrange)
+                        .frame(width: 44, height: 44)
+                        .background(
+                            Circle()
+                                .fill(NotchTheme.accentOrangeSoft)
+                                .overlay(Circle().stroke(NotchTheme.accentOrange.opacity(0.32), lineWidth: 0.9))
+                        )
+
+                    Text("No Alarms Scheduled")
+                        .font(.system(size: 13.5, weight: .semibold))
+                        .foregroundColor(primaryText)
+
+                    Text("Tap New Alarm above to schedule a wake-up or daily reminder.")
+                        .font(.system(size: 11.5))
+                        .foregroundColor(secondaryText)
+                        .multilineTextAlignment(.center)
+                }
+                .padding(.vertical, 16)
+                .padding(.horizontal, 20)
+                .frame(maxWidth: .infinity)
+                .background(
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .fill(cardBackground)
+                        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(subtleBorder, lineWidth: 0.85))
+                )
             }
         }
     }
@@ -884,19 +1199,39 @@ private struct SettingsPopoverView: View {
             Toggle("Follow Cursor Display", isOn: $manager.followCursorScreen)
                 .font(.system(size: 12))
 
+            Toggle("Auto-Hide in Fullscreen", isOn: $manager.autoHideInFullscreen)
+                .font(.system(size: 12))
+
+            Toggle("Battery & Bluetooth Pills", isOn: $manager.showSystemBanners)
+                .font(.system(size: 12))
+
+            Toggle("Keep Mac Awake (Caffeine)", isOn: Binding(
+                get: { manager.isCaffeineEnabled },
+                set: { manager.setCaffeine($0) }
+            ))
+            .font(.system(size: 12))
+
             Divider()
 
-            HStack {
-                Image(systemName: system.isAccessibilityTrusted ? "checkmark.shield.fill" : "exclamationmark.shield")
-                    .foregroundColor(system.isAccessibilityTrusted ? .green : .orange)
-                Text(system.isAccessibilityTrusted ? "Accessibility Granted" : "Accessibility Optional")
-                    .font(.system(size: 11.5))
-                Spacer()
-                if !system.isAccessibilityTrusted {
-                    Button("Open Settings") {
-                        system.openAccessibilitySettings()
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Image(systemName: system.isAccessibilityTrusted ? "checkmark.shield.fill" : "exclamationmark.shield")
+                        .foregroundColor(system.isAccessibilityTrusted ? .green : .orange)
+                    Text(system.isAccessibilityTrusted ? "Accessibility Granted" : "Accessibility Optional")
+                        .font(.system(size: 11.5))
+                    Spacer()
+                    if !system.isAccessibilityTrusted {
+                        Button("Open") {
+                            system.openAccessibilitySettings()
+                        }
+                        .controlSize(.small)
                     }
-                    .controlSize(.small)
+                }
+                if !system.isAccessibilityTrusted {
+                    Text("Not required for clock or fullscreen hide. After rebuilding, macOS may require removing & re-adding this app in Accessibility.")
+                        .font(.system(size: 9.5))
+                        .foregroundColor(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
 

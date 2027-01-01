@@ -10,6 +10,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Keep the app as a clean utility without cluttering the Dock
         NSApp.setActivationPolicy(.accessory)
         clockManager.system.refreshSystemStates()
+        clockManager.startSystemMonitors()
 
         let controller = NotchWindowController(clockManager: clockManager)
         self.notchController = controller

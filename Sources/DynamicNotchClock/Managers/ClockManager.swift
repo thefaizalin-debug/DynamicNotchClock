@@ -25,6 +25,24 @@ final class ClockManager: ObservableObject {
     @Published var followCursorScreen: Bool = false {
         didSet { savePreferences() }
     }
+    @Published var autoHideInFullscreen: Bool = true {
+        didSet { savePreferences() }
+    }
+    @Published var showSystemBanners: Bool = true {
+        didSet { savePreferences() }
+    }
+
+    // MARK: - System Banners, Caffeine, Fullscreen & Quick Drop Tray
+
+    @Published var activeSystemBanner: SystemBannerEvent?
+    @Published var isCaffeineEnabled: Bool = false
+    @Published var batteryPercentage: Int?
+    @Published var isBatteryCharging: Bool = false
+    @Published var isBatteryPluggedIn: Bool = false
+    @Published var isFullscreenAppActive: Bool = false
+    @Published var dropTrayItems: [DropTrayItem] = []
+    @Published var isFileDragOverNotch: Bool = false
+    @Published var isDropTrayPinned: Bool = false
 
     @Published var isHovering: Bool = false
     @Published var isDashboardOpen: Bool = false
@@ -51,6 +69,7 @@ final class ClockManager: ObservableObject {
 
     @Published var timers: [TimerItem] = []
     @Published var focusedTimerID: UUID?
+    @Published var preferTimerOverStopwatch: Bool = false
 
     // MARK: - Alarm State (Persistent across shutdowns)
 
@@ -60,14 +79,17 @@ final class ClockManager: ObservableObject {
     // MARK: - System Integration
 
     let system: SystemIntegrationManager
+    let monitor = SystemMonitorManager()
 
     // MARK: - Internal Scheduling & Observers
 
     private var ticker: Timer?
     private var currentTickInterval: TimeInterval = 1.0
     private var hoverExitWorkItem: DispatchWorkItem?
+    private var systemBannerDismissWorkItem: DispatchWorkItem?
     private var powerOffObserver: NSObjectProtocol?
     private var wakeObserver: NSObjectProtocol?
+    private var monitorCancellables = Set<AnyCancellable>()
 
     private let stopwatchStorageKey = "DynamicNotchClock.Stopwatch.v1"
     private let timersStorageKey = "DynamicNotchClock.Timers.v1"
@@ -75,6 +97,8 @@ final class ClockManager: ObservableObject {
     private let appearanceStorageKey = "DynamicNotchClock.Appearance.v1"
     private let followScreenStorageKey = "DynamicNotchClock.FollowScreen.v1"
     private let selectedTabStorageKey = "DynamicNotchClock.SelectedTab.v1"
+    private let autoHideFullscreenKey = "DynamicNotchClock.AutoHideFullscreen.v1"
+    private let showSystemBannersKey = "DynamicNotchClock.ShowSystemBanners.v1"
 
     init(system: SystemIntegrationManager? = nil) {
         self.system = system ?? SystemIntegrationManager()
@@ -100,7 +124,114 @@ final class ClockManager: ObservableObject {
             NSWorkspace.shared.notificationCenter.removeObserver(wakeObserver)
             self.wakeObserver = nil
         }
+        systemBannerDismissWorkItem?.cancel()
+        systemBannerDismissWorkItem = nil
+        monitor.shutdown()
         system.shutdown()
+    }
+
+    func startSystemMonitors() {
+        monitor.onBannerEvent = { [weak self] event in
+            self?.presentSystemBanner(event)
+        }
+        monitor.$isCaffeineEnabled
+            .receive(on: RunLoop.main)
+            .sink { [weak self] val in
+                self?.isCaffeineEnabled = val
+            }
+            .store(in: &monitorCancellables)
+        monitor.$isFullscreenActive
+            .receive(on: RunLoop.main)
+            .sink { [weak self] active in
+                self?.isFullscreenAppActive = active
+            }
+            .store(in: &monitorCancellables)
+        monitor.$batteryPercentage
+            .receive(on: RunLoop.main)
+            .sink { [weak self] pct in
+                self?.batteryPercentage = pct
+            }
+            .store(in: &monitorCancellables)
+        monitor.$isCharging
+            .receive(on: RunLoop.main)
+            .sink { [weak self] val in
+                self?.isBatteryCharging = val
+            }
+            .store(in: &monitorCancellables)
+        monitor.$isPluggedIn
+            .receive(on: RunLoop.main)
+            .sink { [weak self] val in
+                self?.isBatteryPluggedIn = val
+            }
+            .store(in: &monitorCancellables)
+        monitor.start()
+    }
+
+    func toggleCaffeine() {
+        NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+        monitor.toggleCaffeine()
+    }
+
+    func setCaffeine(_ enabled: Bool) {
+        monitor.setCaffeine(enabled, notify: true)
+    }
+
+    func presentSystemBanner(_ event: SystemBannerEvent) {
+        switch event {
+        case .caffeine:
+            break
+        case .battery, .bluetooth:
+            guard showSystemBanners else { return }
+        }
+        guard !isDashboardOpen, ringingAlert == nil else { return }
+
+        systemBannerDismissWorkItem?.cancel()
+        activeSystemBanner = event
+
+        let work = DispatchWorkItem { [weak self] in
+            self?.activeSystemBanner = nil
+        }
+        systemBannerDismissWorkItem = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + event.displayDuration, execute: work)
+    }
+
+    func addDropTrayURLs(_ urls: [URL]) {
+        var changed = false
+        for url in urls {
+            if !dropTrayItems.contains(where: { $0.url == url }) {
+                dropTrayItems.append(DropTrayItem(url: url))
+                changed = true
+            }
+        }
+        if changed {
+            NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+            isDropTrayPinned = true
+        }
+    }
+
+    func removeDropTrayItem(id: UUID) {
+        dropTrayItems.removeAll { $0.id == id }
+        if dropTrayItems.isEmpty {
+            isDropTrayPinned = false
+        }
+    }
+
+    func clearDropTray() {
+        dropTrayItems.removeAll()
+        isDropTrayPinned = false
+    }
+
+    var shouldHideInFullscreen: Bool {
+        autoHideInFullscreen
+            && isFullscreenAppActive
+            && !isDashboardOpen
+            && ringingAlert == nil
+            && !hasActiveTimer
+            && !hasActiveStopwatch
+            && !isFileDragOverNotch
+            && !isDropTrayPinned
+            && activeSystemBanner == nil
+            && !isHovering
     }
 
     private func observePowerEvents() {
@@ -131,13 +262,38 @@ final class ClockManager: ObservableObject {
         stopwatchRunning || stopwatchElapsed > 0
     }
 
+    var activeTimers: [TimerItem] {
+        timers.filter { !$0.isCompleted }
+    }
+
+    var activeHoverActivityCount: Int {
+        let liveCount = (hasActiveStopwatch ? 1 : 0) + activeTimers.count
+        guard liveCount > 0 else { return 0 }
+        // Only split into separate floating cards when 2+ live activities (Timer/Stopwatch) are active
+        // so a single running Timer ALWAYS shows the flagship macOS 27.3 Live Activity Timer card.
+        if liveCount == 1 {
+            return 1
+        }
+        let alarmBonus = (nextUpcomingAlarm != nil) ? 1 : 0
+        return liveCount + alarmBonus
+    }
+
+    var hasRunningTimer: Bool {
+        timers.contains { $0.isRunning && !$0.isCompleted }
+    }
+
     var primaryTimer: TimerItem? {
+        // Running timers ALWAYS take priority over paused timers
         if let focusedTimerID,
-           let focused = timers.first(where: { $0.id == focusedTimerID && !$0.isCompleted }) {
-            return focused
+           let focusedRunning = timers.first(where: { $0.id == focusedTimerID && $0.isRunning && !$0.isCompleted }) {
+            return focusedRunning
         }
         if let running = timers.first(where: { $0.isRunning && !$0.isCompleted }) {
             return running
+        }
+        if let focusedTimerID,
+           let focused = timers.first(where: { $0.id == focusedTimerID && !$0.isCompleted }) {
+            return focused
         }
         return timers.first(where: { !$0.isCompleted })
     }
@@ -153,14 +309,28 @@ final class ClockManager: ObservableObject {
         if ringingAlert != nil {
             return .alarmRinging
         }
+        if isFileDragOverNotch || isDropTrayPinned {
+            return .dropTray
+        }
         if isHovering {
             return .hoverPreview
+        }
+        if activeSystemBanner != nil {
+            return .systemBanner
+        }
+        // Running activity ALWAYS takes the front pill over a paused activity
+        if stopwatchRunning && hasRunningTimer {
+            return preferTimerOverStopwatch ? .compactTimer : .compactStopwatch
         }
         if stopwatchRunning {
             return .compactStopwatch
         }
-        if let timer = primaryTimer, timer.isRunning {
+        if hasRunningTimer {
             return .compactTimer
+        }
+        // If nothing is running, keep the most recently interacted paused activity in front
+        if hasActiveStopwatch && hasActiveTimer {
+            return preferTimerOverStopwatch ? .compactTimer : .compactStopwatch
         }
         if hasActiveStopwatch {
             return .compactStopwatch
@@ -216,6 +386,15 @@ final class ClockManager: ObservableObject {
         }
     }
 
+    func collapseHoverPreview() {
+        hoverExitWorkItem?.cancel()
+        hoverExitWorkItem = nil
+        if isHovering {
+            isHovering = false
+            reconfigureTicker()
+        }
+    }
+
     func openDashboard(tab: DashboardTab? = nil) {
         hoverExitWorkItem?.cancel()
         if let tab {
@@ -254,6 +433,7 @@ final class ClockManager: ObservableObject {
         guard !stopwatchRunning else { return }
         stopwatchStartedAt = Date()
         stopwatchRunning = true
+        preferTimerOverStopwatch = false
         saveStopwatch()
         reconfigureTicker()
     }
@@ -266,6 +446,9 @@ final class ClockManager: ObservableObject {
         stopwatchStartedAt = nil
         stopwatchElapsed = stopwatchAccumulated
         stopwatchRunning = false
+        if hasRunningTimer {
+            preferTimerOverStopwatch = true
+        }
         saveStopwatch()
         reconfigureTicker()
     }
@@ -323,6 +506,7 @@ final class ClockManager: ObservableObject {
         item.endDate = Date().addingTimeInterval(clamped)
         timers.insert(item, at: 0)
         focusedTimerID = item.id
+        preferTimerOverStopwatch = true
         saveTimers()
         reconfigureTicker()
     }
@@ -335,13 +519,18 @@ final class ClockManager: ObservableObject {
             item.remainingWhenPaused = item.totalDuration
             item.endDate = Date().addingTimeInterval(item.totalDuration)
             item.isRunning = true
+            preferTimerOverStopwatch = true
         } else if item.isRunning {
             item.remainingWhenPaused = item.remainingTime(at: Date())
             item.endDate = nil
             item.isRunning = false
+            if stopwatchRunning {
+                preferTimerOverStopwatch = false
+            }
         } else {
             item.endDate = Date().addingTimeInterval(max(1, item.remainingWhenPaused))
             item.isRunning = true
+            preferTimerOverStopwatch = true
         }
         timers[idx] = item
         focusedTimerID = item.id
@@ -376,6 +565,7 @@ final class ClockManager: ObservableObject {
 
     func focusTimer(id: UUID) {
         focusedTimerID = id
+        preferTimerOverStopwatch = true
         saveTimers()
     }
 
@@ -730,6 +920,8 @@ final class ClockManager: ObservableObject {
         UserDefaults.standard.set(appearanceMode.rawValue, forKey: appearanceStorageKey)
         UserDefaults.standard.set(followCursorScreen, forKey: followScreenStorageKey)
         UserDefaults.standard.set(selectedTab.rawValue, forKey: selectedTabStorageKey)
+        UserDefaults.standard.set(autoHideInFullscreen, forKey: autoHideFullscreenKey)
+        UserDefaults.standard.set(showSystemBanners, forKey: showSystemBannersKey)
     }
 
     private func loadPreferences() {
@@ -740,6 +932,16 @@ final class ClockManager: ObservableObject {
             appearanceMode = .dark
         }
         followCursorScreen = UserDefaults.standard.bool(forKey: followScreenStorageKey)
+        if UserDefaults.standard.object(forKey: autoHideFullscreenKey) != nil {
+            autoHideInFullscreen = UserDefaults.standard.bool(forKey: autoHideFullscreenKey)
+        } else {
+            autoHideInFullscreen = true
+        }
+        if UserDefaults.standard.object(forKey: showSystemBannersKey) != nil {
+            showSystemBanners = UserDefaults.standard.bool(forKey: showSystemBannersKey)
+        } else {
+            showSystemBanners = true
+        }
         if let rawTab = UserDefaults.standard.string(forKey: selectedTabStorageKey),
            let tab = DashboardTab(rawValue: rawTab) {
             selectedTab = tab
